@@ -1,0 +1,112 @@
+#include "pe_loader.h"
+
+#include "file.h"
+#include "windows.h"
+
+#include <string.h>
+#include <sys/mman.h>
+
+typedef void (__attribute__((ms_abi)) *EntryPoint)();
+
+static const PeFileHeader *pe_file(const Buffer input) {
+    auto dos = (PeDosHeader *) input.data;
+    return (PeFileHeader *) (input.data + dos->e_lfanew + sizeof(uint32_t));
+}
+
+static const PeOptionalHeader64 *pe_optional(const PeFileHeader *file) {
+    return (PeOptionalHeader64 *) (file + 1);
+}
+
+static const PeSectionHeader *pe_sections(const PeFileHeader *file) {
+    return (void *) pe_optional(file) + file->optional_header_size;
+}
+
+static Buffer map_image(const PeOptionalHeader64 *header) {
+    uint8_t *data = mmap(
+        (void *) header->image_base,
+        header->image_size,
+        PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
+        -1,
+        0
+    );
+
+    return (Buffer){
+        .data = data,
+        .size = header->image_size
+    };
+}
+
+static void copy_sections(
+    const Buffer image,
+    const Buffer input,
+    const PeFileHeader *pe
+) {
+    auto sections = pe_sections(pe);
+
+    for (uint16_t i = 0; i < pe->section_count; ++i) {
+        auto section = &sections[i];
+
+        memcpy(
+            image.data + section->virtual_address,
+            input.data + section->raw_offset,
+            section->raw_size
+        );
+    }
+}
+
+static void link_functions(
+    const Buffer image,
+    const PeImportDescriptor *import,
+    const char *dll
+) {
+    uint32_t lookup_rva = import->original_first_thunk ? : import->first_thunk;
+
+    auto lookup = (PeThunk64 *) (image.data + lookup_rva);
+    auto target = (PeThunk64 *) (image.data + import->first_thunk);
+
+    for (; lookup->address_of_data != 0; ++lookup, ++target) {
+        auto symbol = (PeImportByName *) (image.data + lookup->address_of_data);
+
+        target->function = (uintptr_t) find_windows_function(dll, symbol->name);
+    }
+}
+
+static void link_dlls(
+    const Buffer image,
+    const PeOptionalHeader64 *optional
+) {
+    uint32_t rva = optional->directories[PE_IMPORT_DIRECTORY].virtual_address;
+
+    if (rva == 0) return;
+
+    for (
+        auto import = (PeImportDescriptor *) (image.data + rva);
+        import->name != 0;
+        ++import
+    ) {
+        auto dll = (char *) (image.data + import->name);
+
+        link_functions(image, import, dll);
+    }
+}
+
+void run_pe(const char *path) {
+    auto file = read_file(path);
+
+    auto pe = pe_file(file);
+    auto optional = pe_optional(pe);
+    auto image = map_image(optional);
+
+    memcpy(image.data, file.data, optional->headers_size);
+
+    copy_sections(image, file, pe);
+
+    link_dlls(image, optional);
+
+    mprotect(image.data, image.size, PROT_READ | PROT_EXEC | PROT_WRITE);
+
+    auto entry_point = (EntryPoint) (image.data + optional->entry_point);
+
+    entry_point();
+}

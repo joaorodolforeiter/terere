@@ -1,0 +1,18 @@
+clang --target=x86_64-pc-windows-msvc -fuse-ld=lld examples/hello.c \
+  -Wl,/entry:entry -Wl,/subsystem:console -Wl,/nodefaultlib \
+  -L "$HOME/xwin/sdk/lib/um/x86_64" -Wl,kernel32.lib -o examples/hello.exe
+
+# confirma que é PE32+ (64-bit)
+file examples/hello.exe
+# → hello.exe: PE32+ executable (console) x86-64
+
+# ver import table — sua lista de implementação
+objdump -p examples/hello.exe | grep -A 5 "DLL Name"
+
+# desassemblar entry point
+objdump -d examples/hello.exe | head -60
+
+# ver todas as seções
+objdump -h examples/hello.exe
+
+./TERERE examples/hello.exe
