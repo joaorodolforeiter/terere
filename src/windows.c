@@ -38,6 +38,7 @@ static void exit_process(
 }
 
 Function find_windows_function(const char *dll, const char *name) {
+    printf("Looking for function: %s %s\n", dll, name);
     if (strcasecmp(dll, "kernel32.dll") != 0) {
         fprintf(stderr, "Function not found: %s %s\n", dll, name);
         return nullptr;
