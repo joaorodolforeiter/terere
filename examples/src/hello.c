@@ -1,10 +1,11 @@
 #include <Windows.h>
 
-void entry(void) {
+int main(int argc, char **argv) {
+    (void) argc;
+    (void) argv;
+
     char message[] = "!\n";
-
     DWORD written;
-
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
 
     WriteFile(
@@ -15,5 +16,5 @@ void entry(void) {
         0
     );
 
-    ExitProcess(123);
+    return 123;
 }

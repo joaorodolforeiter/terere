@@ -9,5 +9,5 @@ int main(const int argc, char **argv) {
         exit(1);
     }
 
-    run_pe(argv[1]);
+    return run_pe(argc - 1, argv + 1);
 }

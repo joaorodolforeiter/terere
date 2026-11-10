@@ -6,7 +6,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
-typedef void (__attribute__((ms_abi)) *EntryPoint)();
+typedef int (__attribute__((ms_abi)) *EntryPoint)(void);
 
 static const PeFileHeader *pe_file(const Buffer input) {
     auto dos = (PeDosHeader *) input.data;
@@ -91,8 +91,10 @@ static void link_dlls(
     }
 }
 
-void run_pe(const char *path) {
-    auto file = read_file(path);
+int run_pe(const int argc, char **argv) {
+    auto file = read_file(argv[0]);
+
+    windows_set_command_line(argc, argv);
 
     auto pe = pe_file(file);
     auto optional = pe_optional(pe);
@@ -108,5 +110,5 @@ void run_pe(const char *path) {
 
     auto entry_point = (EntryPoint) (image.data + optional->entry_point);
 
-    entry_point();
+    return entry_point();
 }

@@ -122,4 +122,6 @@ typedef void (*Function)();
 
 Function find_windows_function(const char *dll, const char *name);
 
+void windows_set_command_line(int argc, char **argv);
+
 #endif
