@@ -254,6 +254,32 @@ WINAPI static int msvcrt_fprintf(void *stream, const char *fmt, ...) {
     return 0;
 }
 
+WINAPI static int32_t is_dbcs_lead_byte_ex(
+    const uint32_t codepage,
+    const uint8_t character
+) {
+    (void) codepage;
+    (void) character;
+    return 0;
+}
+
+typedef void (__attribute__((ms_abi)) *OnExitFunction)(void);
+
+#define MAX_ONEXIT 64
+
+static OnExitFunction onexit_functions[MAX_ONEXIT];
+static size_t onexit_count = 0;
+
+WINAPI static OnExitFunction msvcrt_onexit(
+    OnExitFunction function
+) {
+    if (function == nullptr || onexit_count >= MAX_ONEXIT)
+        return nullptr;
+
+    onexit_functions[onexit_count++] = function;
+    return function;
+}
+
 typedef struct {
     const char *name;
     Function function;
@@ -278,6 +304,7 @@ static const Export kernel32_exports[] = {
     {.name = "VirtualProtect", .function = (Function) virtual_protect},
     {.name = "VirtualQuery", .function = (Function) virtual_query},
     {.name = "WideCharToMultiByte", .function = (Function) wide_char_to_multi_byte},
+    {.name = "IsDBCSLeadByteEx", .function = (Function) is_dbcs_lead_byte_ex},
 };
 
 // Entradas com & são variáveis globais importadas via IAT.
@@ -331,6 +358,7 @@ static const Export msvcrt_exports[] = {
     {.name = "strncmp", .function = (Function) msvcrt_strncmp},
     {.name = "vfprintf", .function = (Function) msvcrt_vfprintf},
     {.name = "wcslen", .function = (Function) msvcrt_wcslen},
+    {.name = "_onexit", .function = (Function) msvcrt_onexit},
 };
 
 Function find_windows_function(const char *dll, const char *name) {
