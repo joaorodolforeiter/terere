@@ -1,30 +1,27 @@
-#include "minilibc.h"
+#include <stdio.h>
 
 int main(int argc, char **argv) {
     if (argc != 3)
         return 2;
 
-    const HANDLE source = CreateFileA(argv[1], GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    const HANDLE destination = CreateFileA(argv[2], GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    FILE *source = fopen(argv[1], "rb");
+    FILE *destination = fopen(argv[2], "wb");
 
-    if (source == INVALID_HANDLE_VALUE || destination == INVALID_HANDLE_VALUE)
+    if (source == NULL || destination == NULL)
         return 1;
 
     char buffer[1024];
-    DWORD count = 0;
-    DWORD total = 0;
+    size_t count = 0;
+    size_t total = 0;
 
-    while (ReadFile(source, buffer, sizeof(buffer), &count, 0) && count > 0) {
-        WriteFile(destination, buffer, count, &count, 0);
-        total += count;
-    }
+    while ((count = fread(buffer, 1, sizeof(buffer), source)) > 0)
+        total += fwrite(buffer, 1, count, destination);
 
-    CloseHandle(source);
-    CloseHandle(destination);
+    fclose(source);
+    fclose(destination);
 
-    print("copied ");
-    print_u64(total);
-    print(" bytes\n");
+    printf("copied %zu bytes\n", total);
 
     return 0;
 }
+

@@ -1,17 +1,11 @@
-#include "minilibc.h"
+#include <stdio.h>
 
 int main(int argc, char **argv) {
-    print("argc = ");
-    print_u64((unsigned long long) argc);
-    print("\n");
+    printf("argc = %d\n", argc);
 
-    for (int i = 0; i < argc; ++i) {
-        print("argv[");
-        print_u64((unsigned long long) i);
-        print("] = <");
-        print(argv[i]);
-        print(">\n");
-    }
+    for (int i = 0; i < argc; ++i)
+        printf("argv[%d] = <%s>\n", i, argv[i]);
 
     return argc;
 }
+

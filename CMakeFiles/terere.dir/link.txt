@@ -1,1 +1,0 @@
-/usr/bin/cc CMakeFiles/terere.dir/src/main.c.o CMakeFiles/terere.dir/src/pe_loader.c.o CMakeFiles/terere.dir/src/file.c.o CMakeFiles/terere.dir/src/windows.c.o -o terere 
