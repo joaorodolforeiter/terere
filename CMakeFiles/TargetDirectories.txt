@@ -1,3 +1,0 @@
-/workspaces/terere/CMakeFiles/terere.dir
-/workspaces/terere/CMakeFiles/edit_cache.dir
-/workspaces/terere/CMakeFiles/rebuild_cache.dir

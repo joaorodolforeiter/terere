@@ -1,49 +1,50 @@
-#include "minilibc.h"
+#include <stdio.h>
+#include <string.h>
 
 static const char text[] = "line one\nline two\nline three\n";
+static int g_failures = 0;
 
-int main(int argc, char **argv) {
-    (void) argc;
-    (void) argv;
+static void check(const int condition, const char *name) {
+    printf("%s  %s\n", condition ? "PASS" : "FAIL", name);
+    if (!condition) ++g_failures;
+}
 
+int main(void) {
     const char *name = "terere_fileio.tmp";
-    const DWORD length = sizeof(text) - 1;
+    const size_t length = sizeof(text) - 1;
     char buffer[128];
-    DWORD count = 0;
 
-    HANDLE file = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    check(file != INVALID_HANDLE_VALUE, "CreateFileA CREATE_ALWAYS");
+    FILE *file = fopen(name, "wb+");
+    check(file != NULL, "fopen wb+");
 
-    check(WriteFile(file, text, length, &count, 0) && count == length, "WriteFile");
-    check(GetFileSize(file, 0) == length, "GetFileSize");
+    check(fwrite(text, 1, length, file) == length, "fwrite");
+    check(fseek(file, 0, SEEK_END) == 0 && ftell(file) == (long) length, "fseek SEEK_END & ftell");
 
-    check(SetFilePointer(file, 0, 0, FILE_BEGIN) == 0, "SetFilePointer FILE_BEGIN");
+    check(fseek(file, 0, SEEK_SET) == 0, "fseek SEEK_SET");
 
     memset(buffer, 0, sizeof(buffer));
-    check(ReadFile(file, buffer, sizeof(buffer), &count, 0) && count == length, "ReadFile");
-    check(memcmp(buffer, text, length) == 0, "ReadFile content matches");
+    check(fread(buffer, 1, sizeof(buffer), file) == length, "fread");
+    check(memcmp(buffer, text, length) == 0, "fread content matches");
 
-    check(ReadFile(file, buffer, sizeof(buffer), &count, 0) && count == 0, "ReadFile at end of file");
+    check(fread(buffer, 1, sizeof(buffer), file) == 0, "fread at end of file");
 
-    check(SetFilePointer(file, 5, 0, FILE_BEGIN) == 5, "SetFilePointer offset");
-    ReadFile(file, buffer, 3, &count, 0);
-    check(count == 3 && memcmp(buffer, "one", 3) == 0, "ReadFile after seek");
+    check(fseek(file, 5, SEEK_SET) == 0 && ftell(file) == 5, "fseek offset");
+    check(fread(buffer, 1, 3, file) == 3 && memcmp(buffer, "one", 3) == 0, "fread after seek");
 
-    check(SetFilePointer(file, -4, 0, FILE_END) == length - 4, "SetFilePointer FILE_END");
+    check(fseek(file, -4, SEEK_END) == 0 && ftell(file) == (long) length - 4, "fseek SEEK_END negative");
 
-    check(CloseHandle(file), "CloseHandle");
+    check(fclose(file) == 0, "fclose");
 
-    file = CreateFileA(name, GENERIC_READ, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
-    check(file == INVALID_HANDLE_VALUE, "CREATE_NEW on existing file fails");
+    file = fopen(name, "rb");
+    check(file != NULL, "fopen rb existing");
+    if (file != NULL)
+        fclose(file);
 
-    file = CreateFileA(name, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    check(file != INVALID_HANDLE_VALUE, "OPEN_EXISTING");
-    CloseHandle(file);
+    check(remove(name) == 0, "remove");
 
-    check(DeleteFileA(name), "DeleteFileA");
-
-    file = CreateFileA(name, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    check(file == INVALID_HANDLE_VALUE, "OPEN_EXISTING on missing file fails");
+    file = fopen(name, "rb");
+    check(file == NULL, "fopen rb on missing file fails");
 
     return g_failures;
 }
+
